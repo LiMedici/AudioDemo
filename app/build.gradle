@@ -1,6 +1,7 @@
 apply plugin: 'com.android.application'
 
 android {
+    namespace "net.qiujuer.sample.audio"
     compileSdkVersion 28
     defaultConfig {
         applicationId "net.qiujuer.sample.audio"
@@ -29,7 +30,6 @@ dependencies {
     testImplementation 'junit:junit:4.12'
     androidTestImplementation 'com.android.support.test:runner:1.0.2'
     androidTestImplementation 'com.android.support.test.espresso:espresso-core:3.0.2'
-    implementation 'net.qiujuer.genius:kit-handler:2.1.1'
     implementation 'com.google.code.gson:gson:2.8.5'
     implementation project(':opus')
     implementation project(':clink')

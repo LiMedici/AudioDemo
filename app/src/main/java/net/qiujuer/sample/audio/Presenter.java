@@ -1,7 +1,8 @@
 package net.qiujuer.sample.audio;
 
-import net.qiujuer.genius.kit.handler.Run;
-import net.qiujuer.genius.kit.handler.runable.Action;
+import android.os.Handler;
+import android.os.Looper;
+
 import net.qiujuer.library.clink.box.StreamDirectSendPacket;
 import net.qiujuer.library.clink.core.Connector;
 import net.qiujuer.library.clink.core.IoContext;
@@ -18,11 +19,16 @@ import net.qiujuer.sample.audio.plugin.BlockingAvailableInputStream;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 业务逻辑处理部分
  */
 public class Presenter implements AppContract.Presenter, ServerNamedConnector.ConnectorStatusListener {
+    private static final ExecutorService BACKGROUND_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final Handler UI_HANDLER = new Handler(Looper.getMainLooper());
+
     // 音频录制缓冲区，录制的声音将缓存到当前缓冲区等待被网络读取发送
     private final CircularByteBuffer mAudioRecordBuffer = new CircularByteBuffer(128, true);
     // 音频播放缓冲期，网络接收的语音将存储到当前缓冲区等待被播放器读取播放
@@ -42,7 +48,7 @@ public class Presenter implements AppContract.Presenter, ServerNamedConnector.Co
     Presenter(AppContract.View view) {
         mView = view;
         mView.showProgressDialog(R.string.dialog_linking);
-        Run.onBackground(new InitAction());
+        BACKGROUND_EXECUTOR.execute(new InitAction());
     }
 
     @Override
@@ -72,7 +78,7 @@ public class Presenter implements AppContract.Presenter, ServerNamedConnector.Co
     @Override
     public void destroy() {
         stopAudioThread();
-        Run.onBackground(new DestroyAction());
+        BACKGROUND_EXECUTOR.execute(new DestroyAction());
     }
 
     @Override
@@ -146,9 +152,9 @@ public class Presenter implements AppContract.Presenter, ServerNamedConnector.Co
      * 移除弹出框，并且显示Toast
      */
     private void dismissDialogAndToast(final int toast, final boolean online) {
-        Run.onUiAsync(new Action() {
+        UI_HANDLER.post(new Runnable() {
             @Override
-            public void call() {
+            public void run() {
                 mView.dismissProgressDialog();
                 mView.showToast(toast);
                 if (online) {
@@ -166,17 +172,17 @@ public class Presenter implements AppContract.Presenter, ServerNamedConnector.Co
      * @param code 群标志
      */
     private void setViewRoomCode(final String code) {
-        Run.onUiAsync(new Action() {
+        UI_HANDLER.post(new Runnable() {
             @Override
-            public void call() {
+            public void run() {
                 mView.showRoomCode(code);
             }
         });
     }
 
-    private class InitAction implements Action {
+    private class InitAction implements Runnable {
         @Override
-        public void call() {
+        public void run() {
             try {
                 IoContext.setup()
                         .ioProvider(new IoSelectorProvider())
@@ -202,7 +208,7 @@ public class Presenter implements AppContract.Presenter, ServerNamedConnector.Co
                 dismissDialogAndToast(R.string.toast_link_succeed, false);
             } catch (IOException e) {
                 // 销毁
-                new DestroyAction().call();
+                new DestroyAction().run();
                 // 失败
                 dismissDialogAndToast(R.string.toast_link_failed, false);
             }
@@ -233,9 +239,9 @@ public class Presenter implements AppContract.Presenter, ServerNamedConnector.Co
         }
     };
 
-    private class DestroyAction implements Action {
+    private class DestroyAction implements Runnable {
         @Override
-        public void call() {
+        public void run() {
             CloseUtils.close(mCmdConnector, mStreamConnector);
             mCmdConnector = null;
             mStreamConnector = null;
